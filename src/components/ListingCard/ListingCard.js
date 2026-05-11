@@ -15,6 +15,7 @@ import {
   NamedLink,
   ResponsiveImage,
   ListingCardThumbnail,
+  FavoriteButton,
 } from '../../components';
 
 import { getListingCardTranslations } from './ListingCard.helpers';
@@ -77,6 +78,7 @@ const ListingCardImage = props => {
         variants={variants}
         sizes={renderSizes}
       />
+      <FavoriteButton listingId={listing.id} listingAuthor={listing.author} isVisible={true} />
     </AspectRatioWrapper>
   );
 };

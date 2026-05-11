@@ -1,0 +1,56 @@
+.root {
+  all: unset;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: max-content;
+  height: max-content;
+  cursor: pointer;
+  z-index: 1;
+  background-color: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border-radius: 999px;
+  padding: 4px 10px 4px 6px;
+  transition: all 0.2s ease-in-out;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.icon {
+  display: block;
+  width: 25px;
+  height: 25px;
+  fill: var(--colorGrey50);
+  fill-opacity: 0.05;
+  transition: all 0.2s ease-in-out;
+  padding: 4px;
+  & path {
+    stroke: #ff6dc7;
+    stroke-width: 70px;
+  }
+}
+
+.bookmarked {
+  fill: #ff6dc7 !important;
+  fill-opacity: 1 !important;
+}
+
+@media (hover) {
+  /* Smartphones and touchscreens */
+  .root {
+    &:hover {
+      scale: 1.05;
+    }
+  }
+}
+
+.count {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1;
+  user-select: none;
+}
