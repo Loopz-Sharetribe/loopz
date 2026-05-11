@@ -51,6 +51,8 @@ import {
 import Notifications from './Notifications/Notifications';
 import SectionReviews from './SectionReviews';
 import SectionAuthorMaybe from './SectionAuthorMaybe';
+import SectionSimilarListings from './SectionSimilarListings';
+import SectionOtherSellersListings from './SectionOtherSellersListings';
 import SectionMapMaybe from './SectionMapMaybe';
 import SectionGallery from './SectionGallery';
 import CustomListingFields from './CustomListingFields';
@@ -77,6 +79,12 @@ export const ListingPageComponent = props => {
     getOwnListing,
     intl,
     onManageDisableScrolling,
+    similarListings = [],
+    fetchSimilarListingsInProgress,
+    fetchSimilarListingsError,
+    otherSellersListings = [],
+    fetchOtherSellersListingsInProgress,
+    fetchOtherSellersListingsError,
     params: rawParams,
     location,
     scrollingDisabled,
@@ -301,6 +309,14 @@ export const ListingPageComponent = props => {
               currentUser={currentUser}
               onManageDisableScrolling={onManageDisableScrolling}
             />
+            <SectionSimilarListings
+              listings={similarListings}
+              authorDisplayName={authorDisplayName}
+            />
+            <SectionOtherSellersListings
+              listings={otherSellersListings}
+              currentAuthorId={ensuredAuthor?.id?.uuid}
+            />
           </div>
           <div className={css.orderColumnForProductLayout}>
             <OrderPanel
@@ -394,7 +410,19 @@ const ListingPage = props => {
     fetchLineItemsInProgress,
     fetchLineItemsError,
     inquiryModalOpenForListingId,
+    similarListings: similarListingRefs,
+    fetchSimilarListingsInProgress,
+    fetchSimilarListingsError,
+    otherSellersListings: otherSellersListingRefs,
+    fetchOtherSellersListingsInProgress,
+    fetchOtherSellersListingsError,
   } = useSelector(state => state.ListingPage);
+  const similarListings = useSelector(state =>
+    getMarketplaceEntities(state, similarListingRefs || [])
+  );
+  const otherSellersListings = useSelector(state =>
+    getMarketplaceEntities(state, otherSellersListingRefs || [])
+  );
   const currentUser = useSelector(state => state.user?.currentUser);
   const scrollingDisabled = useSelector(state => isScrollingDisabled(state));
 
@@ -469,6 +497,12 @@ const ListingPage = props => {
       onSendInquiry={onSendInquiry}
       onInitializeCardPaymentData={onInitializeCardPaymentData}
       onFetchTimeSlots={onFetchTimeSlots}
+      similarListings={similarListings}
+      fetchSimilarListingsInProgress={fetchSimilarListingsInProgress}
+      fetchSimilarListingsError={fetchSimilarListingsError}
+      otherSellersListings={otherSellersListings}
+      fetchOtherSellersListingsInProgress={fetchOtherSellersListingsInProgress}
+      fetchOtherSellersListingsError={fetchOtherSellersListingsError}
     />
   );
 };

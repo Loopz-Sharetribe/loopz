@@ -102,6 +102,18 @@ const showListingPayloadCreator = ({ listingId, config, isOwn = false }, thunkAP
       const listingFields = config?.listing?.listingFields;
       const sanitizeConfig = { listingFields };
       dispatch(addMarketplaceEntities(data, sanitizeConfig));
+
+      // Fetch similar listings by same author + category (public listings only)
+
+      const listing = data.data.data;
+      const authorId = listing.relationships?.author?.data?.id;
+      const categoryLevel1 = listing.attributes?.publicData?.categoryLevel1;
+      const currentListingId = listing.id?.uuid;
+      if (authorId && currentListingId) {
+        dispatch(fetchSimilarListingsThunk({ authorId, currentListingId, categoryLevel1, config }));
+        dispatch(fetchOtherSellersListingsThunk({ currentListingId, categoryLevel1, config }));
+      }
+
       return data;
     })
     .catch(e => {
@@ -273,6 +285,125 @@ export const sendInquiry = (listing, message) => (dispatch, getState, sdk) => {
   return dispatch(sendInquiryThunk({ listing, message })).unwrap();
 };
 
+/////////////////////////////
+// Fetch Similar Listings  //
+/////////////////////////////
+
+/**
+ * Returns the shared include + image field params for listing queries.
+ * Extracted to avoid repetition across similar/other-sellers thunks.
+ */
+const getListingImageQueryParams = config => {
+  const {
+    aspectWidth = 1,
+    aspectHeight = 1,
+    variantPrefix = 'listing-card',
+  } = config.layout.listingImage;
+  const aspectRatio = aspectHeight / aspectWidth;
+
+  return {
+    include: ['author', 'author.profileImage', 'images', 'currentStock'],
+    'fields.image': [
+      // Scaled variants for large images
+      'variants.scaled-small',
+      'variants.scaled-medium',
+      'variants.scaled-large',
+      'variants.scaled-xlarge',
+
+      // Cropped variants for listing thumbnail images
+      `variants.${variantPrefix}`,
+      `variants.${variantPrefix}-2x`,
+      `variants.${variantPrefix}-4x`,
+      `variants.${variantPrefix}-6x`,
+
+      // Social media
+      'variants.facebook',
+      'variants.twitter',
+
+      // Avatars
+      'variants.square-small',
+      'variants.square-small2x',
+    ],
+    ...createImageVariantConfig(`${variantPrefix}`, 400, aspectRatio),
+    ...createImageVariantConfig(`${variantPrefix}-2x`, 800, aspectRatio),
+    ...createImageVariantConfig(`${variantPrefix}-4x`, 1600, aspectRatio),
+    ...createImageVariantConfig(`${variantPrefix}-6x`, 2400, aspectRatio),
+  };
+};
+
+const fetchSimilarListingsPayloadCreator = (
+  { authorId, currentListingId, categoryLevel1, config },
+  { dispatch, rejectWithValue, extra: sdk }
+) => {
+  const queryParams = {
+    author_id: authorId,
+    ...(categoryLevel1 ? { pub_categoryLevel1: categoryLevel1 } : {}),
+    ...getListingImageQueryParams(config),
+  };
+
+  return sdk.listings
+    .query(queryParams)
+    .then(response => {
+      const listings = response.data.data;
+      const listingRefs = listings
+        .filter(l => !l.attributes.deleted && l.id.uuid !== currentListingId)
+        .map(({ id, type }) => ({ id, type }));
+      dispatch(addMarketplaceEntities(response));
+      return { listingRefs };
+    })
+    .catch(e => {
+      return rejectWithValue(storableError(e));
+    });
+};
+
+export const fetchSimilarListingsThunk = createAsyncThunk(
+  'ListingPage/fetchSimilarListings',
+  fetchSimilarListingsPayloadCreator
+);
+
+export const fetchSimilarListings = (
+  authorId,
+  currentListingId,
+  categoryLevel1,
+  config
+) => dispatch => {
+  return dispatch(
+    fetchSimilarListingsThunk({ authorId, currentListingId, categoryLevel1, config })
+  ).unwrap();
+};
+
+/////////////////////////////////////
+// Fetch Other Sellers Listings    //
+/////////////////////////////////////
+const fetchOtherSellersListingsPayloadCreator = (
+  { currentListingId, categoryLevel1, config },
+  { dispatch, rejectWithValue, extra: sdk }
+) => {
+  const queryParams = {
+    ...(categoryLevel1 ? { pub_categoryLevel1: categoryLevel1 } : {}),
+    ...getListingImageQueryParams(config),
+  };
+
+  return sdk.listings
+    .query(queryParams)
+    .then(response => {
+      const listings = response.data.data;
+      const listingRefs = listings
+        .filter(l => !l.attributes.deleted && l.id.uuid !== currentListingId)
+        .map(({ id, type }) => ({ id, type }));
+      dispatch(addMarketplaceEntities(response));
+      return { listingRefs };
+    })
+    .catch(e => {
+      return rejectWithValue(storableError(e));
+    });
+};
+
+export const fetchOtherSellersListingsThunk = createAsyncThunk(
+  'ListingPage/fetchOtherSellersListings',
+  fetchOtherSellersListingsPayloadCreator
+);
+
 // Helper function for loadData call.
 // Note: listing could be ownListing entity too
 const fetchMonthlyTimeSlots = (dispatch, listing) => {
@@ -396,6 +527,12 @@ const initialState = {
   sendInquiryInProgress: false,
   sendInquiryError: null,
   inquiryModalOpenForListingId: null,
+  similarListings: [],
+  fetchSimilarListingsInProgress: false,
+  fetchSimilarListingsError: null,
+  otherSellersListings: [],
+  fetchOtherSellersListingsInProgress: false,
+  fetchOtherSellersListingsError: null,
 };
 
 const listingPageSlice = createSlice({
@@ -503,6 +640,30 @@ const listingPageSlice = createSlice({
       .addCase(sendInquiryThunk.rejected, (state, action) => {
         state.sendInquiryInProgress = false;
         state.sendInquiryError = action.payload;
+      })
+      .addCase(fetchSimilarListingsThunk.pending, state => {
+        state.fetchSimilarListingsInProgress = true;
+        state.fetchSimilarListingsError = null;
+      })
+      .addCase(fetchSimilarListingsThunk.fulfilled, (state, action) => {
+        state.fetchSimilarListingsInProgress = false;
+        state.similarListings = action.payload.listingRefs;
+      })
+      .addCase(fetchSimilarListingsThunk.rejected, (state, action) => {
+        state.fetchSimilarListingsInProgress = false;
+        state.fetchSimilarListingsError = action.payload;
+      })
+      .addCase(fetchOtherSellersListingsThunk.pending, state => {
+        state.fetchOtherSellersListingsInProgress = true;
+        state.fetchOtherSellersListingsError = null;
+      })
+      .addCase(fetchOtherSellersListingsThunk.fulfilled, (state, action) => {
+        state.fetchOtherSellersListingsInProgress = false;
+        state.otherSellersListings = action.payload.listingRefs;
+      })
+      .addCase(fetchOtherSellersListingsThunk.rejected, (state, action) => {
+        state.fetchOtherSellersListingsInProgress = false;
+        state.fetchOtherSellersListingsError = action.payload;
       })
       .addCase(fetchTransactionLineItemsThunk.pending, state => {
         state.fetchLineItemsInProgress = true;
